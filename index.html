@@ -59,9 +59,32 @@
 
     <!-- TAB 3: STUDENT PROFILE -->
     <section id="tab-profile" class="tab-content">
-      <div class="card form-card">
-        <h2>Student Profile</h2>
-        <p class="subtitle">Keep your details updated for local businesses.</p>
+      <div class="card form-card" id="auth-box">
+        <h2>Student Account</h2>
+        <p class="subtitle">Sign up or log in to save gigs across devices.</p>
+        <form id="auth-form">
+          <label>
+            Student Email (.edu)
+            <input type="email" id="auth-email" placeholder="alex@ucsb.edu" required />
+          </label>
+          <label>
+            Password (min 6 chars)
+            <input type="password" id="auth-password" placeholder="••••••••" required />
+          </label>
+          <div class="card-actions">
+            <button type="submit" id="login-btn" class="btn-primary">Log In</button>
+            <button type="button" id="signup-btn" class="btn-secondary">Sign Up</button>
+          </div>
+          <p id="auth-error" class="status-msg" style="color:#ef4444;"></p>
+        </form>
+      </div>
+
+      <div class="card form-card" id="profile-box" style="display:none;">
+        <div class="card-top">
+          <h2>Student Profile</h2>
+          <button id="logout-btn" class="btn-secondary" style="flex:0;">Log Out</button>
+        </div>
+        <p class="subtitle" id="logged-in-email"></p>
         <form id="profile-form">
           <label>
             Full Name
@@ -70,10 +93,6 @@
           <label>
             College / University
             <input type="text" id="prof-college" placeholder="UC Santa Barbara" required />
-          </label>
-          <label>
-            Student Email (.edu)
-            <input type="email" id="prof-email" placeholder="alex@ucsb.edu" required />
           </label>
           <button type="submit" class="btn-primary">Save Profile</button>
           <p id="profile-status" class="status-msg"></p>
@@ -150,6 +169,5 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
-</html>
