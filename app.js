@@ -1,45 +1,45 @@
-// Starter seed data matching QuickBuck PRD job types
-const defaultJobs = [
-  {
-    id: "1",
-    title: "Campus Energy Drink Sampler",
-    company: "Volt Beverage Co.",
-    category: "Brand Ambassador",
-    pay: "$24/hr (3 hrs)",
-    location: "Student Union Plaza",
-    datetime: "Fri, Dec 13 • 11:00 AM – 2:00 PM",
-    description: "Hand out chilled product samples between classes and share a QR code for a free 4-pack giveaway. Must be outgoing and punctual."
-  },
-  {
-    id: "2",
-    title: "Saturday Night Concert Event Staff",
-    company: "Coastal Live Events",
-    category: "Event Staff",
-    pay: "$110 flat (5 hrs)",
-    location: "Downtown Pavilion",
-    datetime: "Sat, Dec 14 • 6:00 PM – 11:00 PM",
-    description: "Assist with wristband check-in, VIP area access, and crowd flow for a local indie concert. Free meal included during break."
-  },
-  {
-    id: "3",
-    title: "Local Cafe Flyer Drop",
-    company: "Daily Grind Coffee",
-    category: "Flyer Distribution",
-    pay: "$22/hr (2 hrs)",
-    location: "College Town Main St.",
-    datetime: "Sun, Dec 15 • 10:00 AM – 12:00 PM",
-    description: "Distribute BOGO coffee coupons around busy pedestrian walkways and approved campus bulletin boards."
-  }
-];
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  getFirestore,
+  collection,
+  doc,
+  setDoc,
+  getDoc,
+  addDoc,
+  updateDoc,
+  arrayUnion,
+  arrayRemove,
+  onSnapshot,
+  query,
+  orderBy,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-// State management (persisted in localStorage for instant MVP testing)
-let jobs = JSON.parse(localStorage.getItem("qb_jobs")) || defaultJobs;
-let savedIds = JSON.parse(localStorage.getItem("qb_saved")) || [];
-let profile = JSON.parse(localStorage.getItem("qb_profile")) || {
-  name: "",
-  college: "",
-  email: ""
+// 1. Paste your Firebase Web App config here
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
 };
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// App State
+let currentUser = null;
+let jobs = [];
+let savedIds = [];
 
 // DOM Elements
 const jobFeedEl = document.getElementById("job-feed");
@@ -48,7 +48,7 @@ const savedCountEl = document.getElementById("saved-count");
 const categoryFilterEl = document.getElementById("category-filter");
 const modalEl = document.getElementById("job-modal");
 
-// Navigation Tabs
+// Tab Switching
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -58,25 +58,102 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
   });
 });
 
-// Save state helper
-function persistState() {
-  localStorage.setItem("qb_jobs", JSON.stringify(jobs));
-  localStorage.setItem("qb_saved", JSON.stringify(savedIds));
-  savedCountEl.textContent = savedIds.length;
-}
+// 2. Real-Time Listener for Jobs Collection
+const jobsQuery = query(collection(db, "jobs"), orderBy("createdAt", "desc"));
+onSnapshot(jobsQuery, (snapshot) => {
+  jobs = snapshot.docs.map((docSnap) => ({
+    id: docSnap.id,
+    ...docSnap.data()
+  }));
+  renderAll();
+});
 
-// Toggle Save Job
-function toggleSaveJob(id) {
-  if (savedIds.includes(id)) {
-    savedIds = savedIds.filter((item) => item !== id);
+// 3. Auth State Listener (Loads Student Profile & Saved Jobs)
+onAuthStateChanged(auth, async (user) => {
+  currentUser = user;
+  const authBox = document.getElementById("auth-box");
+  const profileBox = document.getElementById("profile-box");
+
+  if (user) {
+    authBox.style.display = "none";
+    profileBox.style.display = "block";
+    document.getElementById("logged-in-email").textContent = user.email;
+
+    const userRef = doc(db, "users", user.uid);
+    const userSnap = await getDoc(userRef);
+
+    if (userSnap.exists()) {
+      const data = userSnap.data();
+      savedIds = data.savedJobIds || [];
+      document.getElementById("prof-name").value = data.name || "";
+      document.getElementById("prof-college").value = data.college || "";
+    } else {
+      await setDoc(userRef, {
+        email: user.email,
+        name: "",
+        college: "",
+        savedJobIds: []
+      });
+      savedIds = [];
+    }
   } else {
-    savedIds.push(id);
+    authBox.style.display = "block";
+    profileBox.style.display = "none";
+    savedIds = [];
   }
-  persistState();
+  renderAll();
+});
+
+// Sign Up & Log In Handlers
+const authErrorEl = document.getElementById("auth-error");
+
+document.getElementById("auth-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  authErrorEl.textContent = "";
+  const email = document.getElementById("auth-email").value.trim();
+  const password = document.getElementById("auth-password").value;
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (err) {
+    authErrorEl.textContent = err.message;
+  }
+});
+
+document.getElementById("signup-btn").addEventListener("click", async () => {
+  authErrorEl.textContent = "";
+  const email = document.getElementById("auth-email").value.trim();
+  const password = document.getElementById("auth-password").value;
+  try {
+    await createUserWithEmailAndPassword(auth, email, password);
+  } catch (err) {
+    authErrorEl.textContent = err.message;
+  }
+});
+
+document.getElementById("logout-btn").addEventListener("click", () => signOut(auth));
+
+// 4. Save / Unsave Job in Firestore
+async function toggleSaveJob(jobId) {
+  if (!currentUser) {
+    alert("Log in or sign up under the Profile tab first to save gigs!");
+    document.querySelector('[data-tab="profile"]').click();
+    return;
+  }
+
+  const userRef = doc(db, "users", currentUser.uid);
+  const isSaved = savedIds.includes(jobId);
+
+  if (isSaved) {
+    savedIds = savedIds.filter((id) => id !== jobId);
+    await updateDoc(userRef, { savedJobIds: arrayRemove(jobId) });
+  } else {
+    savedIds.push(jobId);
+    await updateDoc(userRef, { savedJobIds: arrayUnion(jobId) });
+  }
   renderAll();
 }
 
-// Open Job Details Modal
+// Job Details Modal
 function openJobModal(job) {
   const isSaved = savedIds.includes(job.id);
   document.getElementById("modal-category").textContent = job.category;
@@ -89,22 +166,20 @@ function openJobModal(job) {
 
   const saveBtn = document.getElementById("modal-save-btn");
   saveBtn.textContent = isSaved ? "Saved to Dashboard ✓" : "Add to My Dashboard";
-  saveBtn.onclick = () => {
-    toggleSaveJob(job.id);
+  saveBtn.onclick = async () => {
+    await toggleSaveJob(job.id);
     openJobModal(job);
   };
 
   modalEl.classList.remove("hidden");
 }
 
-document.getElementById("close-modal").addEventListener("click", () => {
-  modalEl.classList.add("hidden");
-});
+document.getElementById("close-modal").addEventListener("click", () => modalEl.classList.add("hidden"));
 modalEl.addEventListener("click", (e) => {
   if (e.target === modalEl) modalEl.classList.add("hidden");
 });
 
-// Create Job Card HTML
+// Render Cards
 function createJobCard(job, isDashboard = false) {
   const isSaved = savedIds.includes(job.id);
   const card = document.createElement("article");
@@ -135,20 +210,21 @@ function createJobCard(job, isDashboard = false) {
   return card;
 }
 
-// Render Feed & Dashboard
 function renderAll() {
   const selectedCategory = categoryFilterEl.value;
   const filteredJobs = selectedCategory === "all"
     ? jobs
     : jobs.filter((j) => j.category === selectedCategory);
 
-  jobFeedEl.innerHTML = "";
+  jobFeedEl.innerHTML = filteredJobs.length
+    ? ""
+    : `<p class="subtitle">No gigs posted yet. Use the + Admin tab to add the first one!</p>`;
   filteredJobs.forEach((job) => jobFeedEl.appendChild(createJobCard(job, false)));
 
   const savedJobs = jobs.filter((j) => savedIds.includes(j.id));
   savedListEl.innerHTML = savedJobs.length
     ? ""
-    : `<p class="subtitle">No saved gigs yet. Browse the Home tab and tap "Save Job".</p>`;
+    : `<p class="subtitle">No saved gigs yet. Browse Home and tap "Save Job".</p>`;
   savedJobs.forEach((job) => savedListEl.appendChild(createJobCard(job, true)));
 
   savedCountEl.textContent = savedIds.length;
@@ -156,44 +232,33 @@ function renderAll() {
 
 categoryFilterEl.addEventListener("change", renderAll);
 
-// Admin Form Submission
-document.getElementById("admin-job-form").addEventListener("submit", (e) => {
+// 5. Admin Job Entry -> Writes Directly to Firestore
+document.getElementById("admin-job-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const newJob = {
-    id: Date.now().toString(),
+  await addDoc(collection(db, "jobs"), {
     title: document.getElementById("job-title").value.trim(),
     company: document.getElementById("job-company").value.trim(),
     pay: document.getElementById("job-pay").value.trim(),
     category: document.getElementById("job-category").value,
     location: document.getElementById("job-location").value.trim(),
     datetime: document.getElementById("job-datetime").value.trim(),
-    description: document.getElementById("job-desc").value.trim()
-  };
+    description: document.getElementById("job-desc").value.trim(),
+    createdAt: serverTimestamp()
+  });
 
-  jobs.unshift(newJob);
-  persistState();
-  renderAll();
   e.target.reset();
   document.querySelector('[data-tab="home"]').click();
 });
 
-// Profile Form
-document.getElementById("prof-name").value = profile.name;
-document.getElementById("prof-college").value = profile.college;
-document.getElementById("prof-email").value = profile.email;
-
-document.getElementById("profile-form").addEventListener("submit", (e) => {
+// 6. Save Student Profile to Firestore
+document.getElementById("profile-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  profile = {
+  if (!currentUser) return;
+  await updateDoc(doc(db, "users", currentUser.uid), {
     name: document.getElementById("prof-name").value.trim(),
-    college: document.getElementById("prof-college").value.trim(),
-    email: document.getElementById("prof-email").value.trim()
-  };
-  localStorage.setItem("qb_profile", JSON.stringify(profile));
+    college: document.getElementById("prof-college").value.trim()
+  });
   const statusEl = document.getElementById("profile-status");
-  statusEl.textContent = "Profile saved!";
+  statusEl.textContent = "Profile saved to cloud!";
   setTimeout(() => (statusEl.textContent = ""), 2500);
 });
-
-// Initial Render
-renderAll();
