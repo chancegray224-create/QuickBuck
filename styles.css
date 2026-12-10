@@ -39,15 +39,13 @@ body {
 }
 
 .brand { display: flex; align-items: center; gap: 0.5rem; }
-.logo-badge {
-  background: var(--primary);
-  color: white;
-  font-weight: 800;
-  width: 30px;
-  height: 30px;
+.brand-logo {
+  width: 34px;
+  height: 34px;
   border-radius: 8px;
-  display: grid;
-  place-items: center;
+  object-fit: cover;
+}
+
 }
 .brand h1 { font-size: 1.25rem; font-weight: 700; }
 
