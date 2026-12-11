@@ -37,6 +37,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const ADMIN_UID = "YOUR_ADMIN_UID";
 
 // App State
 let currentUser = null;
