@@ -35,7 +35,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const ADMIN_UID = "YOUR_ADMIN_UID";
+const ADMIN_UID = "wMeCTu2QWROWg0hSmUZoxqgy4UI2";
 
 // App State
 let currentUser = null;
@@ -72,6 +72,12 @@ onSnapshot(jobsQuery, (snapshot) => {
 // 3. Auth State Listener (Loads Student Profile & Saved Jobs)
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
+  const adminBtn = document.getElementById("admin-tab-btn");
+  if (user && user.uid === ADMIN_UID) {
+    adminBtn.style.display = "inline-block";
+  } else {
+    adminBtn.style.display = "none";
+  }
   const authBox = document.getElementById("auth-box");
   const profileBox = document.getElementById("profile-box");
 
