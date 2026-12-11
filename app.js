@@ -14,6 +14,7 @@ import {
   getDoc,
   addDoc,
   updateDoc,
+  deleteDoc,
   arrayUnion,
   arrayRemove,
   onSnapshot,
@@ -160,6 +161,15 @@ async function toggleSaveJob(jobId) {
   renderAll();
 }
 
+// Delete Job from Firestore (Admin Only)
+async function deleteJob(jobId, jobTitle) {
+  if (!currentUser || currentUser.uid !== ADMIN_UID) return;
+  const confirmed = confirm(`Delete "${jobTitle}"? This removes it for all students.`);
+  if (!confirmed) return;
+
+  await deleteDoc(doc(db, "jobs", jobId));
+}
+
 // Job Details Modal
 function openJobModal(job) {
   const isSaved = savedIds.includes(job.id);
@@ -189,6 +199,8 @@ modalEl.addEventListener("click", (e) => {
 // Render Cards
 function createJobCard(job, isDashboard = false) {
   const isSaved = savedIds.includes(job.id);
+  const isAdmin = currentUser && currentUser.uid === ADMIN_UID;
+
   const card = document.createElement("article");
   card.className = "card job-card";
   card.innerHTML = `
@@ -209,11 +221,17 @@ function createJobCard(job, isDashboard = false) {
       <button class="btn-primary save-btn">
         ${isDashboard ? "Remove" : isSaved ? "Saved ✓" : "Save Job"}
       </button>
+      ${isAdmin ? `<button class="btn-danger delete-btn">Delete</button>` : ""}
     </div>
   `;
 
   card.querySelector(".details-btn").addEventListener("click", () => openJobModal(job));
   card.querySelector(".save-btn").addEventListener("click", () => toggleSaveJob(job.id));
+
+  if (isAdmin) {
+    card.querySelector(".delete-btn").addEventListener("click", () => deleteJob(job.id, job.title));
+  }
+
   return card;
 }
 
