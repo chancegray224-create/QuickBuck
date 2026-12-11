@@ -23,12 +23,13 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyYourActualKeyHere",
-  authDomain: "your-project-id.firebaseapp.com",
-  projectId: "your-project-id",
-  storageBucket: "your-project-id.firebasestorage.app",
-  messagingSenderId: "123456789012",
-  appId: "1:123456789012:web:abcdef123456"
+  apiKey: "AIzaSyDeUWnOggOVod9zMXcSuTLJRiI60c3r0AI",
+  authDomain: "quickbuck-67630.firebaseapp.com",
+  projectId: "quickbuck-67630",
+  storageBucket: "quickbuck-67630.firebasestorage.app",
+  messagingSenderId: "356788125583",
+  appId: "1:356788125583:web:98a022965fc949f52fd5fa",
+  measurementId: "G-J3CKGXMMB8"
 };
 
 };
